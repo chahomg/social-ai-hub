@@ -17,8 +17,7 @@ with st.sidebar:
     st.header("⚙️ 系統設定")
     api_key = st.text_input("輸入 API Key", type="password")
     if api_key:
-        st.success("✅ 金鑰已輸入")
-    st.success("🟢 已連線 Google 試算表永久資料庫")
+        st.success("✅ 金鑰已載入")
 
 st.title("🤖 社交 AI 情報指揮中心")
 
@@ -32,16 +31,16 @@ with tab1:
     else:
         m_id, goal, strategy_str, created_at = active_mission
         logs = db.get_intel_logs(m_id, creds_dict=creds_dict)
-        
+
         st.subheader("📌 當前執行目標")
         st.info(goal)
-        
+
         col1, col2, col3 = st.columns(3)
         col1.metric("已觸及貼文", f"{len(logs)} 篇")
         valid_replies = len([l for l in logs if l[4]])
         col2.metric("有效情報數", f"{valid_replies} 則")
         col3.metric("活躍平台", "FB/IG/Threads")
-        
+
         st.divider()
         st.subheader("🧠 AI 商業需求推演分析")
         if st.button("🔄 立即生成最新分析報表", use_container_width=True, type="primary"):
@@ -62,7 +61,7 @@ with tab2:
         value="針對台灣鹿角蕨玩家，收集他們對『環控系統（溫濕度、通風、自動噴霧）』的痛點、預算範圍與現有解決方案的評價，並適度引發對自動化環控的需求。",
         height=100
     )
-    
+
     if st.button("✨ 生成三平台收集策略", use_container_width=True, type="primary"):
         if not api_key:
             st.error("請先在左側選單輸入 API Key！")
@@ -83,7 +82,7 @@ with tab2:
             s_data = json.loads(active_mission[2])
             st.write(f"**🎭 AI 扮演人設：** {s_data.get('persona')}")
             st.write(f"**🔍 監控關鍵字：** `{', '.join(s_data.get('keywords', []))}`")
-            
+
             for plat, p_info in s_data.get("platforms", {}).items():
                 with st.expander(f"📱 {plat} 執行細則", expanded=True):
                     st.write(f"- **目標貼文**：{p_info.get('target')}")
@@ -97,7 +96,7 @@ with tab2:
 with tab3:
     st.subheader("🧪 測試 AI 角色扮演與情報收集")
     st.caption("爬蟲抓回來的草稿也會同步顯示在此處與您的 Google 試算表中。")
-    
+
     if not active_mission:
         st.warning("請先在「目標與策略」建立目標。")
     else:
@@ -107,7 +106,7 @@ with tab3:
             sample_post = st.text_area("貼上看到的網友貼文內容：", placeholder="例如：最近天氣好悶，陽台的亞猴葉子又黑了一塊，到底要怎麼控制濕度跟通風啊好崩潰...")
             sample_replies = st.text_area("（選填）模擬或貼上收集到的網友後續回覆：", placeholder="例如：網友A：我用小米溫濕度計配智能插座開風扇，大概花一千多。網友B：自動噴霧很容易把牆壁弄發黴，如果能偵測濕度再噴就好了。")
             submitted = st.form_submit_button("生成 AI 留言並存入情報庫", use_container_width=True)
-            
+
             if submitted and sample_post:
                 if not api_key:
                     st.error("請先在左側選單輸入 API Key！")

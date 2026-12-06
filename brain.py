@@ -1,9 +1,8 @@
-import os
 import json
 from google import genai
 from google.genai import types
 
-MODELS_TO_TRY = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash']
+MODELS_TO_TRY = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
 
 def get_client(api_key):
     return genai.Client(api_key=api_key.strip())
@@ -17,11 +16,12 @@ def _generate_with_fallback(client, prompt, config):
                 contents=prompt,
                 config=config
             )
-            return response.text
+            if response and response.text:
+                return response.text
         except Exception as e:
             last_error = e
             continue
-    raise last_error
+    raise RuntimeError(f"所有備援模型皆呼叫失敗，最後錯誤：{str(last_error)}")
 
 def generate_strategy(api_key: str, goal: str) -> str:
     client = get_client(api_key)
@@ -59,7 +59,15 @@ def generate_strategy(api_key: str, goal: str) -> str:
         response_mime_type="application/json",
         temperature=0.7
     )
-    return _generate_with_fallback(client, prompt, config)
+    raw_text = _generate_with_fallback(client, prompt, config).strip()
+    # 自動清除可能殘留的 markdown 標記
+    if raw_text.startswith("```json"):
+        raw_text = raw_text[7:]
+    if raw_text.startswith("```"):
+        raw_text = raw_text[3:]
+    if raw_text.endswith("```"):
+        raw_text = raw_text[:-3]
+    return raw_text.strip()
 
 def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, post_content: str) -> str:
     client = get_client(api_key)
@@ -72,7 +80,7 @@ def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, pos
 
     請寫出一則要留在此貼文底下的留言。
     規則：
-    1. 先針對貼文內容給予真誠、具體的讚美或共鳴。
+    1. 先針對貼文內容給予真誠、具體的情感共鳴。
     2. 順勢帶出你的痛點，並提出一個能引發原PO或其他網友討論商業需求的開放式問題。
     3. 絕對不能像廣告或機器人，嚴禁推銷產品。
     4. 如果是 Threads，字數請控制在 50 字以內，口語化且可用空格代替標點符號。
@@ -85,15 +93,15 @@ def analyze_business_intel(api_key: str, goal: str, logs_data: list) -> str:
     client = get_client(api_key)
     formatted_logs = "\n".join([
         f"- [{row[1]}] 原文: {row[2]} | 我方提問: {row[3]} | 收集到網友回覆: {row[4]}"
-        for row in logs_data if row[4]
+        for row in logs_data if len(row) > 4 and row[4]
     ])
-    
+
     if not formatted_logs:
         return "目前尚未收集到足夠的網友回覆數據，請先執行互動收集或輸入測試資料。"
 
     prompt = f"""
     原始商業目標：{goal}
-    
+
     以下是近期在社群平台上收集到的真實互動與網友回覆紀錄：
     {formatted_logs}
 
