@@ -8,12 +8,9 @@ db.init_db()
 
 with st.sidebar:
     st.header("⚙️ 系統設定")
-    api_key = st.text_input("輸入 Gemini API Key", type="password", help="請至 Google AI Studio 免費申請（格式通常為 AIzaSy...）")
+    api_key = st.text_input("輸入 API Key", type="password")
     if api_key:
-        if api_key.strip().startswith("AIza"):
-            st.success("API Key 格式正確")
-        else:
-            st.warning("⚠️ 您的 Key 不是以 AIza 開頭，請確認是否貼錯金鑰！")
+        st.success("✅ 金鑰已輸入")
 
 st.title("🤖 社交 AI 情報指揮中心")
 
@@ -41,7 +38,7 @@ with tab1:
         st.subheader("🧠 AI 商業需求推演分析")
         if st.button("🔄 立即生成最新分析報表", use_container_width=True, type="primary"):
             if not api_key:
-                st.error("請先在左側選單輸入 Gemini API Key！")
+                st.error("請先在左側選單輸入 API Key！")
             else:
                 try:
                     with st.spinner("AI 正在分析所有收集到的網友回覆並推演商機..."):
@@ -60,7 +57,7 @@ with tab2:
     
     if st.button("✨ 生成三平台收集策略", use_container_width=True, type="primary"):
         if not api_key:
-            st.error("請先在左側選單輸入 Gemini API Key！")
+            st.error("請先在左側選單輸入 API Key！")
         else:
             try:
                 with st.spinner("正在拆解受眾輪廓與設計 FB/IG/Threads 話術..."):
@@ -69,7 +66,7 @@ with tab2:
                     st.success("策略已生成並啟動！")
                     st.rerun()
             except Exception as e:
-                st.error(f"策略生成失敗，請檢查 API Key 是否有效或額度是否已滿。詳細原因：{str(e)}")
+                st.error(f"策略生成失敗：{str(e)}")
 
     if active_mission:
         st.divider()
@@ -105,7 +102,7 @@ with tab3:
             
             if submitted and sample_post:
                 if not api_key:
-                    st.error("請先在左側選單輸入 Gemini API Key！")
+                    st.error("請先在左側選單輸入 API Key！")
                 else:
                     try:
                         with st.spinner("AI 正在思考最自然的回覆..."):
