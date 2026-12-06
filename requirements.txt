@@ -2,3 +2,5 @@ google-genai
 streamlit
 pandas
 pydantic
+gspread
+google-auth

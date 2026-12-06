@@ -4,17 +4,25 @@ import db
 import brain
 
 st.set_page_config(page_title="社交AI 商業情報戰情室", page_icon="🤖", layout="centered")
-db.init_db()
+
+creds_dict = dict(st.secrets["gcp_service_account"]) if "gcp_service_account" in st.secrets else None
+
+try:
+    db.init_db(creds_dict=creds_dict)
+except Exception as e:
+    st.error(f"⚠️ 無法連接 Google 試算表，請檢查 Secrets 設定與試算表共用權限：{str(e)}")
+    st.stop()
 
 with st.sidebar:
     st.header("⚙️ 系統設定")
     api_key = st.text_input("輸入 API Key", type="password")
     if api_key:
         st.success("✅ 金鑰已輸入")
+    st.success("🟢 已連線 Google 試算表永久資料庫")
 
 st.title("🤖 社交 AI 情報指揮中心")
 
-active_mission = db.get_active_mission()
+active_mission = db.get_active_mission(creds_dict=creds_dict)
 
 tab1, tab2, tab3 = st.tabs(["📊 每日戰報", "🎯 目標與策略", "💬 互動草稿與模擬"])
 
@@ -23,7 +31,7 @@ with tab1:
         st.info("目前尚未設定商業目標，請先前往「🎯 目標與策略」下達指令！")
     else:
         m_id, goal, strategy_str, created_at = active_mission
-        logs = db.get_intel_logs(m_id)
+        logs = db.get_intel_logs(m_id, creds_dict=creds_dict)
         
         st.subheader("📌 當前執行目標")
         st.info(goal)
@@ -62,8 +70,8 @@ with tab2:
             try:
                 with st.spinner("正在拆解受眾輪廓與設計 FB/IG/Threads 話術..."):
                     strategy_json = brain.generate_strategy(api_key, new_goal)
-                    db.save_mission(new_goal, strategy_json)
-                    st.success("策略已生成並啟動！")
+                    db.save_mission(new_goal, strategy_json, creds_dict=creds_dict)
+                    st.success("策略已生成並永久存入 Google 試算表！")
                     st.rerun()
             except Exception as e:
                 st.error(f"策略生成失敗：{str(e)}")
@@ -88,7 +96,7 @@ with tab2:
 
 with tab3:
     st.subheader("🧪 測試 AI 角色扮演與情報收集")
-    st.caption("在串接自動化爬蟲前，可在此貼上真實看到的貼文測試 AI 回覆品質，並輸入網友反應測試分析引擎。")
+    st.caption("爬蟲抓回來的草稿也會同步顯示在此處與您的 Google 試算表中。")
     
     if not active_mission:
         st.warning("請先在「目標與策略」建立目標。")
@@ -107,19 +115,19 @@ with tab3:
                     try:
                         with st.spinner("AI 正在思考最自然的回覆..."):
                             ai_reply = brain.generate_roleplay_reply(api_key, plat, strategy_str, sample_post)
-                            db.add_intel_log(m_id, plat, sample_post, ai_reply, sample_replies)
-                            st.success("已生成草稿並存入資料庫！")
+                            db.add_intel_log(m_id, plat, sample_post, ai_reply, sample_replies, creds_dict=creds_dict)
+                            st.success("已生成草稿並永久存入 Google 試算表！")
                             st.rerun()
                     except Exception as e:
                         st.error(f"生成回覆失敗：{str(e)}")
 
         st.divider()
         st.subheader("🗂️ 已收集的情報紀錄")
-        logs = db.get_intel_logs(m_id)
+        logs = db.get_intel_logs(m_id, creds_dict=creds_dict)
         for log in logs:
             with st.container(border=True):
-                st.caption(f"平台：**{log[1]}** | 時間：{log[6]}")
+                st.caption(f"平台：**{log[1]}** | 編號：#{log[0]}")
                 st.write(f"**原文：** {log[2]}")
-                st.info(f"**🤖 AI 留言：** {log[3]}")
+                st.info(f"**🤖 AI 留言草稿：** {log[3]}")
                 if log[4]:
                     st.success(f"**📥 收集到的網友回覆：** {log[4]}")

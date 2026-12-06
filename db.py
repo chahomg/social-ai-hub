@@ -1,61 +1,78 @@
-import sqlite3
+import json
 from datetime import datetime
+import gspread
+from google.oauth2.service_account import Credentials
 
-DB_NAME = "social_ai.db"
+SCOPES = [
+    "https://googleapis.com",
+    "https://googleapis.com"
+]
 
-def init_db():
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("""CREATE TABLE IF NOT EXISTS missions (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    goal TEXT,
-                    strategy_json TEXT,
-                    status TEXT DEFAULT 'active',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )""")
-    c.execute("""CREATE TABLE IF NOT EXISTS intel_logs (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    mission_id INTEGER,
-                    platform TEXT,
-                    post_content TEXT,
-                    ai_reply_draft TEXT,
-                    collected_comments TEXT,
-                    is_sent INTEGER DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )""")
-    conn.commit()
-    conn.close()
+SHEET_NAME = "Social_AI_Database"
 
-def save_mission(goal, strategy_json):
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("UPDATE missions SET status = 'archived' WHERE status = 'active'")
-    c.execute("INSERT INTO missions (goal, strategy_json, status) VALUES (?, ?, 'active')", (goal, strategy_json))
-    mission_id = c.lastrowid
-    conn.commit()
-    conn.close()
-    return mission_id
+def _get_sheet_client(creds_dict=None, creds_path="service_account.json"):
+    if creds_dict:
+        creds = Credentials.from_service_account_info(creds_dict, scopes=SCOPES)
+    else:
+        creds = Credentials.from_service_account_file(creds_path, scopes=SCOPES)
+    return gspread.authorize(creds)
 
-def get_active_mission():
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("SELECT id, goal, strategy_json, created_at FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1")
-    row = c.fetchone()
-    conn.close()
-    return row
+def get_spreadsheet(creds_dict=None, creds_path="service_account.json"):
+    client = _get_sheet_client(creds_dict, creds_path)
+    return client.open(SHEET_NAME)
 
-def add_intel_log(mission_id, platform, post_content, ai_reply_draft, collected_comments=""):
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("""INSERT INTO intel_logs (mission_id, platform, post_content, ai_reply_draft, collected_comments)
-                 VALUES (?, ?, ?, ?, ?)""", (mission_id, platform, post_content, ai_reply_draft, collected_comments))
-    conn.commit()
-    conn.close()
+def init_db(creds_dict=None, creds_path="service_account.json"):
+    sh = get_spreadsheet(creds_dict, creds_path)
+    ws_m = sh.worksheet("missions")
+    if not ws_m.row_values(1):
+        ws_m.append_row(["id", "goal", "strategy_json", "status", "created_at"])
+    ws_l = sh.worksheet("intel_logs")
+    if not ws_l.row_values(1):
+        ws_l.append_row(["id", "mission_id", "platform", "post_url", "post_content", "ai_reply_draft", "collected_comments", "status"])
 
-def get_intel_logs(mission_id):
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("SELECT id, platform, post_content, ai_reply_draft, collected_comments, is_sent, created_at FROM intel_logs WHERE mission_id = ? ORDER BY id DESC", (mission_id,))
-    rows = c.fetchall()
-    conn.close()
-    return rows
+def save_mission(goal, strategy_json, creds_dict=None, creds_path="service_account.json"):
+    sh = get_spreadsheet(creds_dict, creds_path)
+    ws = sh.worksheet("missions")
+    records = ws.get_all_records()
+    for idx, row in enumerate(records, start=2):
+        if row.get("status") == "active":
+            ws.update_cell(idx, 4, "archived")
+    new_id = len(records) + 1
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ws.append_row([new_id, goal, strategy_json, "active", now_str])
+    return new_id
+
+def get_active_mission(creds_dict=None, creds_path="service_account.json"):
+    sh = get_spreadsheet(creds_dict, creds_path)
+    ws = sh.worksheet("missions")
+    records = ws.get_all_records()
+    for row in reversed(records):
+        if row.get("status") == "active":
+            return (row["id"], row["goal"], row["strategy_json"], row["created_at"])
+    return None
+
+def add_intel_log(mission_id, platform, post_content, ai_reply_draft, collected_comments="", post_url="", status="draft", creds_dict=None, creds_path="service_account.json"):
+    sh = get_spreadsheet(creds_dict, creds_path)
+    ws = sh.worksheet("intel_logs")
+    records = ws.get_all_records()
+    new_id = len(records) + 1
+    ws.append_row([new_id, mission_id, platform, post_url, post_content, ai_reply_draft, collected_comments, status])
+    return new_id
+
+def get_intel_logs(mission_id, creds_dict=None, creds_path="service_account.json"):
+    sh = get_spreadsheet(creds_dict, creds_path)
+    ws = sh.worksheet("intel_logs")
+    records = ws.get_all_records()
+    result = []
+    for row in reversed(records):
+        if str(row.get("mission_id")) == str(mission_id):
+            result.append((
+                row.get("id"),
+                row.get("platform"),
+                row.get("post_content"),
+                row.get("ai_reply_draft"),
+                row.get("collected_comments"),
+                1 if row.get("status") == "sent" else 0,
+                row.get("post_url", "")
+            ))
+    return result
