@@ -3,8 +3,25 @@ import json
 from google import genai
 from google.genai import types
 
+FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+
 def get_client(api_key):
     return genai.Client(api_key=api_key.strip())
+
+def _call_with_fallback(client, prompt, config):
+    last_error = None
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=config
+            )
+            return response.text
+        except Exception as e:
+            last_error = e
+            continue
+    raise RuntimeError(f"所有備援模型皆呼叫失敗，原因：{str(last_error)}")
 
 def generate_strategy(api_key: str, goal: str) -> str:
     client = get_client(api_key)
@@ -38,15 +55,11 @@ def generate_strategy(api_key: str, goal: str) -> str:
         "action_rules": ["執行細則1", "執行細則2", "執行細則3"]
     }}
     """
-    response = client.models.generate_content(
-        model='gemini-2.5-flash',
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.7
-        )
+    config = types.GenerateContentConfig(
+        response_mime_type="application/json",
+        temperature=0.7
     )
-    return response.text
+    return _call_with_fallback(client, prompt, config)
 
 def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, post_content: str) -> str:
     client = get_client(api_key)
@@ -59,32 +72,28 @@ def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, pos
 
     請寫出一則要留在此貼文底下的留言。
     規則：
-    1. 先針對貼文內容給予真誠、具體的情感共鳴。
+    1. 先針對貼文內容給予真誠、具體的讚美或共鳴。
     2. 順勢帶出你的痛點，並提出一個能引發原PO或其他網友討論商業需求的開放式問題。
     3. 絕對不能像廣告或機器人，嚴禁推銷產品。
     4. 如果是 Threads，字數請控制在 50 字以內，口語化且可用空格代替標點符號。
     5. 直接輸出留言文字即可，不要有任何多餘解釋。
     """
-    response = client.models.generate_content(
-        model='gemini-2.5-flash',
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.8)
-    )
-    return response.text.strip()
+    config = types.GenerateContentConfig(temperature=0.8)
+    return _call_with_fallback(client, prompt, config).strip()
 
 def analyze_business_intel(api_key: str, goal: str, logs_data: list) -> str:
     client = get_client(api_key)
     formatted_logs = "\n".join([
         f"- [{row[1]}] 原文: {row[2]} | 我方提問: {row[3]} | 收集到網友回覆: {row[4]}"
-        for row in logs_data if len(row) > 4 and row[4]
-    ]) if logs_data else ""
-
+        for row in logs_data if row[4]
+    ])
+    
     if not formatted_logs:
         return "目前尚未收集到足夠的網友回覆數據，請先執行互動收集或輸入測試資料。"
 
     prompt = f"""
     原始商業目標：{goal}
-
+    
     以下是近期在社群平台上收集到的真實互動與網友回覆紀錄：
     {formatted_logs}
 
@@ -94,9 +103,5 @@ def analyze_business_intel(api_key: str, goal: str, logs_data: list) -> str:
     3. **各平台反應對比**（FB / IG / Threads 哪裡討論最熱烈、含金量最高）
     4. **下一步 AI 策略修正建議**（建議機器人接下來該調整什麼提問方向或關鍵字）
     """
-    response = client.models.generate_content(
-        model='gemini-2.5-flash',
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.4)
-    )
-    return response.text
+    config = types.GenerateContentConfig(temperature=0.4)
+    return _call_with_fallback(client, prompt, config)
