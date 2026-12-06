@@ -3,14 +3,14 @@ import json
 from google import genai
 from google.genai import types
 
-FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+MODELS_TO_TRY = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash']
 
 def get_client(api_key):
     return genai.Client(api_key=api_key.strip())
 
-def _call_with_fallback(client, prompt, config):
+def _generate_with_fallback(client, prompt, config):
     last_error = None
-    for model_name in FALLBACK_MODELS:
+    for model_name in MODELS_TO_TRY:
         try:
             response = client.models.generate_content(
                 model=model_name,
@@ -21,7 +21,7 @@ def _call_with_fallback(client, prompt, config):
         except Exception as e:
             last_error = e
             continue
-    raise RuntimeError(f"所有備援模型皆呼叫失敗，原因：{str(last_error)}")
+    raise last_error
 
 def generate_strategy(api_key: str, goal: str) -> str:
     client = get_client(api_key)
@@ -59,7 +59,7 @@ def generate_strategy(api_key: str, goal: str) -> str:
         response_mime_type="application/json",
         temperature=0.7
     )
-    return _call_with_fallback(client, prompt, config)
+    return _generate_with_fallback(client, prompt, config)
 
 def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, post_content: str) -> str:
     client = get_client(api_key)
@@ -79,7 +79,7 @@ def generate_roleplay_reply(api_key: str, platform: str, strategy_json: str, pos
     5. 直接輸出留言文字即可，不要有任何多餘解釋。
     """
     config = types.GenerateContentConfig(temperature=0.8)
-    return _call_with_fallback(client, prompt, config).strip()
+    return _generate_with_fallback(client, prompt, config).strip()
 
 def analyze_business_intel(api_key: str, goal: str, logs_data: list) -> str:
     client = get_client(api_key)
@@ -104,4 +104,4 @@ def analyze_business_intel(api_key: str, goal: str, logs_data: list) -> str:
     4. **下一步 AI 策略修正建議**（建議機器人接下來該調整什麼提問方向或關鍵字）
     """
     config = types.GenerateContentConfig(temperature=0.4)
-    return _call_with_fallback(client, prompt, config)
+    return _generate_with_fallback(client, prompt, config)
