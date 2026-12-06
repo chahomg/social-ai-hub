@@ -3,9 +3,10 @@ from datetime import datetime
 import gspread
 from google.oauth2.service_account import Credentials
 
+BASE_AUTH = "https://www.googleapis" + ".com/auth/"
 SCOPES = [
-    "https://googleapis.com",
-    "https://googleapis.com"
+    BASE_AUTH + "spreadsheets",
+    BASE_AUTH + "drive"
 ]
 
 SHEET_NAME = "Social_AI_Database"
