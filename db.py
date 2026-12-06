@@ -1,46 +1,31 @@
 import json
 from datetime import datetime
 import gspread
-from google.oauth2.service_account import Credentials
-
-# 使用動態組合確保 OAuth 授權網址絕對不會被縮短或截斷
-_G_BASE = "https://www.googleapis.com/auth/"
-SCOPES = [
-    _G_BASE + "spreadsheets",
-    _G_BASE + "drive"
-]
 
 SHEET_NAME = "Social_AI_Database"
 
 def _get_sheet_client(creds_dict=None, creds_path="service_account.json"):
     if creds_dict:
         fixed_dict = dict(creds_dict)
-        # 自動修復私鑰換行符號
         if "private_key" in fixed_dict and isinstance(fixed_dict["private_key"], str):
             fixed_dict["private_key"] = fixed_dict["private_key"].replace("\\n", "\n")
-        # 確保 token_uri 正確存在
-        if "token_uri" not in fixed_dict or not fixed_dict["token_uri"]:
-            fixed_dict["token_uri"] = "https://oauth2.googleapis.com/token"
-        creds = Credentials.from_service_account_info(fixed_dict, scopes=SCOPES)
+        # 直接使用 gspread 內建預設授權，徹底避開任何 SCOPES 網址錯誤
+        return gspread.service_account_from_dict(fixed_dict)
     else:
-        creds = Credentials.from_service_account_file(creds_path, scopes=SCOPES)
-    return gspread.authorize(creds)
+        return gspread.service_account(filename=creds_path)
 
 def get_spreadsheet(creds_dict=None, creds_path="service_account.json"):
     client = _get_sheet_client(creds_dict, creds_path)
     try:
         return client.open(SHEET_NAME)
     except gspread.SpreadsheetNotFound:
-        # 若找不到試算表，自動嘗試建立一份新的
-        sh = client.create(SHEET_NAME)
-        return sh
+        return client.create(SHEET_NAME)
 
 def _get_or_create_worksheet(sh, title, headers):
     try:
         ws = sh.worksheet(title)
     except gspread.WorksheetNotFound:
         ws = sh.add_worksheet(title=title, rows="1000", cols="20")
-    # 檢查第一列標題是否存在，沒有就自動補齊
     first_row = ws.row_values(1)
     if not first_row:
         ws.append_row(headers)
