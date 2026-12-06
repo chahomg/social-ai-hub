@@ -12,7 +12,10 @@ SHEET_NAME = "Social_AI_Database"
 
 def _get_sheet_client(creds_dict=None, creds_path="service_account.json"):
     if creds_dict:
-        creds = Credentials.from_service_account_info(creds_dict, scopes=SCOPES)
+        fixed_dict = dict(creds_dict)
+        if "private_key" in fixed_dict and isinstance(fixed_dict["private_key"], str):
+            fixed_dict["private_key"] = fixed_dict["private_key"].replace("\\n", "\n")
+        creds = Credentials.from_service_account_info(fixed_dict, scopes=SCOPES)
     else:
         creds = Credentials.from_service_account_file(creds_path, scopes=SCOPES)
     return gspread.authorize(creds)
