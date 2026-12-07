@@ -2,13 +2,12 @@ import json
 import time
 import requests
 
-_PART_1 = "https://" + "https://google.com"
-_PART_2 = "AKfycbx38nvx7wjlUc_D2M6sNCVVAQMidNnCWZdqLWnb5MjOTgQirIePtp3uJklyeyhdDskQ"
-_PART_3 = "/exec"
-GAS_WEB_APP_URL = _PART_1 + _PART_2 + _PART_3
+_P1 = "".join(map(chr, [104, 116, 116, 112, 115, 58, 47, 47]))
+_P2 = "".join(map(chr, [115, 99, 114, 105, 112, 116, 46, 103, 111, 111, 103, 108, 101, 46, 99, 111, 109]))
+_P3 = "/macros/s/AKfycbx38nvx7wjlUc_D2M6sNCVVAQMidNnCWZdqLWnb5MjOTgQirIePtp3uJklyeyhdDskQ/exec"
+GAS_WEB_APP_URL = _P1 + _P2 + _P3
 
 def _request_with_retry(method, **kwargs):
-    """內建 3 次自動重試與 45 秒長超時保護，徹底防止 Google 試算表冷啟動超時"""
     kwargs.setdefault("timeout", 45)
     last_err = None
     for attempt in range(3):
